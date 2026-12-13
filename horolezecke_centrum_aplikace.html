@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horolezecké centrum – Půjčovna a prodej vybavení (BPMN + DMN)</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --primary: #1e40af;
+    --primary-hover: #1e3a8a;
+    --accent: #0f766e;
+    --danger: #b91c1c;
+    --warning: #b45309;
+    --border: #d1d5db;
+    --text: #111827;
+    --muted: #6b7280;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header {
+    background: #0f172a; color: #fff; padding: 14px 24px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .role-bar { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+  select, input, button {
+    padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); font-size: 0.92rem;
+  }
+  button {
+    background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 500;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--primary-hover); }
+  button.secondary { background: #4b5563; }
+  button.secondary:hover { background: #374151; }
+  button.success { background: var(--accent); }
+  button.success:hover { background: #115e59; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { background: #991b1b; }
+
+  .container {
+    max-width: 1380px; margin: 20px auto; padding: 0 20px;
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px;
+  }
+  @media (max-width: 980px) { .container { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border-radius: 10px; border: 1px solid #e5e7eb;
+    padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px;
+  }
+  .card h2 {
+    margin: 0 0 12px 0; font-size: 1.05rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+  }
+  .badge-user { background: #dbeafe; color: #1e40af; }
+  .badge-service { background: #ccfbf1; color: #0f766e; }
+  .badge-dmn { background: #fef3c7; color: #92400e; }
+  .badge-end { background: #e5e7eb; color: #1f2937; }
+
+  .bpmn-flow {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;
+  }
+  .step-pill {
+    font-size: 0.78rem; padding: 5px 9px; border-radius: 6px;
+    background: #f3f4f6; color: var(--muted); border: 1px solid #e5e7eb;
+  }
+  .step-pill.active {
+    background: #eff6ff; color: var(--primary); border-color: var(--primary); font-weight: 600;
+  }
+  .step-pill.done {
+    background: #ecfdf5; color: #065f46; border-color: #a7f3d0;
+  }
+
+  .task-box {
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px;
+  }
+  .task-meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 4px; }
+  .form-row input, .form-row select { width: 100%; }
+
+  .safety-box {
+    background: #fffbeb; border-left: 4px solid #d97706; padding: 10px 12px;
+    border-radius: 6px; font-size: 0.86rem; margin-bottom: 12px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+  th { background: #f9fafb; font-weight: 600; color: #374151; }
+  tr.highlight-rule { background: #fef3c7 !important; font-weight: 600; }
+
+  .status-volny { color: #065f46; background: #d1fae5; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+  .status-rez { color: #92400e; background: #fef3c7; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+  .status-vydano { color: #1f2937; background: #e5e7eb; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+
+  .log-list {
+    max-height: 230px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem; background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 6px;
+  }
+  .log-item { margin-bottom: 5px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+  .log-time { color: #38bdf8; }
+  .log-dmn { color: #fbbf24; }
+  .log-sys { color: #34d399; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab-btn { background: #e5e7eb; color: #374151; padding: 6px 12px; font-size: 0.85rem; }
+  .tab-btn.active { background: var(--primary); color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧗 Horolezecké centrum – Půjčovna &amp; prodej vybavení (BPMN Ú4 + Ú5 + DMN)</h1>
+  <div class="role-bar">
+    <span>Aktivní role (FP-15 / NFP-04):</span>
+    <select id="roleSelect" onchange="changeRole()">
+      <option value="recepce">Zaměstnanec recepce stěny</option>
+      <option value="spravce">Vedoucí centra / správce vybavení</option>
+    </select>
+    <button class="secondary" onclick="resetProcess()">Nový lezec / Reset procesu</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- LEVÝ SLOUPEC: BPMN PROCESNÍ ENGINE -->
+  <div>
+    <div class="card">
+      <h2>
+        <span>Průběh odbavení lezce (TO-BE BPMN)</span>
+        <span id="txBadge" class="badge badge-end">Čeká na lezce</span>
+      </h2>
+      <div class="bpmn-flow" id="bpmnStepper"></div>
+      <div id="activeStepContainer" class="task-box"></div>
+    </div>
+
+    <!-- DMN ROZHODOVACÍ TABULKY -->
+    <div class="card">
+      <h2>
+        <span>DMN Rozhodovací engine (Live vyhodnocení)</span>
+        <span class="badge badge-dmn">Hit Policy: UNIQUE</span>
+      </h2>
+      <p style="font-size:0.84rem; color:var(--muted); margin-top:0;">
+        Pravidla odpovídají DMN modelu z Ú4. Aktivovaná větev při průchodu bránou se automaticky zvýrazní.
+      </p>
+
+      <h3 style="font-size:0.92rem; margin-bottom:6px;">1. DMN: Dostupnost vybraného lezeckého vybavení (Gateway_0k3zc70)</h3>
+      <table id="dmnTable1" style="margin-bottom:16px;">
+        <thead>
+          <tr>
+            <th>Pravidlo</th>
+            <th>Vstup: Počet volných kusů</th>
+            <th>Vstup: Typ požadavku</th>
+            <th>Výstup: Následující akce</th>
+            <th>Výstup: Stav dokumentu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="dmn1-r1">
+            <td>R1</td>
+            <td><code>&gt; 0</code></td>
+            <td><code>"Vypůjčení", "Koupě"</code></td>
+            <td>Rezervovat konkrétní kus (ev. č. PPE)</td>
+            <td>Rezervováno ke zkoušce</td>
+          </tr>
+          <tr id="dmn1-r2">
+            <td>R2</td>
+            <td><code>= 0</code></td>
+            <td><code>"Vypůjčení", "Koupě"</code></td>
+            <td>Vytvořit objednávku s termínem dodání</td>
+            <td>Vytvořena objednávka</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-size:0.92rem; margin-bottom:6px;">2. DMN: Vyhodnocení zkoušky vybavení lezcem (Gateway_0zpapec)</h3>
+      <table id="dmnTable2">
+        <thead>
+          <tr>
+            <th>Pravidlo</th>
+            <th>Vstup: Vybavení sedí / vyhovuje</th>
+            <th>Vstup: Důvod zjištěn</th>
+            <th>Výstup: Následující akce</th>
+            <th>Výstup: Skladová evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="dmn2-r1">
+            <td>R1</td>
+            <td><code>true (ANO)</code></td>
+            <td><code>-</code></td>
+            <td>Podat bezpečnostní instrukce, přijmout platbu a vydat</td>
+            <td>Ponechat rezervaci do platby</td>
+          </tr>
+          <tr id="dmn2-r2">
+            <td>R2</td>
+            <td><code>false (NE)</code></td>
+            <td><code>true (ANO)</code></td>
+            <td>Zrušit rezervaci a doporučit jinou velikost / model</td>
+            <td>Uvolnit kus zpět jako volný</td>
+          </tr>
+          <tr id="dmn2-r3">
+            <td>R3</td>
+            <td><code>false (NE)</code></td>
+            <td><code>false (NE)</code></td>
+            <td>Zrušit rezervaci a zjistit důvod (např. velikost)</td>
+            <td>Uvolnit kus zpět jako volný</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PRAVÝ SLOUPEC: DATOVÉ ENTITY Ú5 A SKLADOVÁ EVIDENCE HOROLEZECKÉHO CENTRA -->
+  <div>
+    <div class="card">
+      <h2>
+        <span>Skladová evidence &amp; Datové entity (Ú5)</span>
+        <span class="badge badge-service">Real-time sync (NFP-02)</span>
+      </h2>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tabStock', this)">Evidované kusy (PPE sklad)</button>
+        <button class="tab-btn" onclick="switchTab('tabTx', this)">Výpůjčky &amp; Objednávky</button>
+        <button class="tab-btn" onclick="switchTab('tabFeedback', this)">Nevyhovující kusy</button>
+        <button class="tab-btn" onclick="switchTab('tabAdmin', this)">Správa vybavení (Správce)</button>
+      </div>
+
+      <div id="tabStock">
+        <table>
+          <thead>
+            <tr>
+              <th>Ev. č. kusu</th>
+              <th>Lezecké vybavení / Varianta</th>
+              <th>Půjčovné / Prodej</th>
+              <th>Stav kusu</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="tabTx" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Doklad</th>
+              <th>Lezec</th>
+              <th>Typ</th>
+              <th>Vybavení (Ev. č.)</th>
+              <th>Stav</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="tabFeedback" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Kus / Model</th>
+              <th>Důvod nevyhovění</th>
+              <th>Čas</th>
+            </tr>
+          </thead>
+          <tbody id="feedbackTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="tabAdmin" style="display:none;">
+        <div id="adminContent"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Auditní log recepce stěny (Service Tasky &amp; DMN)</h2>
+      <div class="log-list" id="sysLog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- DATOVÉ ENTITY HOROLEZECKÉHO CENTRA DLE Ú5 ---
+const products = [
+  {
+    id: "P-01",
+    name: "Sedací úvazek Petzl Corax",
+    variant: "vel. M/L",
+    rentPrice: 90,
+    buyPrice: 1890,
+    safetyInstruction: "Zkontrolovat správné provlečení popruhu v pase i nohavičkách a navazování lana výhradně přes obě navazovací oka (osmičkový uzel)."
+  },
+  {
+    id: "P-02",
+    name: "Lezečky La Sportiva Tarantula",
+    variant: "vel. 42 EU",
+    rentPrice: 110,
+    buyPrice: 2490,
+    safetyInstruction: "Lezečky používat výhradně na lezecké stěně (nikoliv mimo dopadové matrace/toalety kvůli hygieně a přilnavosti gumy)."
+  },
+  {
+    id: "P-03",
+    name: "Jistítko Petzl Grigri + HMS karabina",
+    variant: "průměr lana 8,5–11 mm",
+    rentPrice: 80,
+    buyPrice: 2650,
+    safetyInstruction: "Ověřit správný směr založení lana dle piktogramu na těle jistítka, zašroubovat zámek karabiny a vždy držet brzdicí pramen lana."
+  },
+  {
+    id: "P-04",
+    name: "Dynamické jednoduché lano Tendon",
+    variant: "40 m, 9,8 mm",
+    rentPrice: 150,
+    buyPrice: 3400,
+    safetyInstruction: "Před lezením zkontrolovat oplet lana po celé délce a navázat na oba konce lana bezpečnostní uzly."
+  },
+  {
+    id: "P-05",
+    name: "Horolezecká přilba Black Diamond Half Dome",
+    variant: "vel. M/L (momentálně vyprodáno/vypůjčeno)",
+    rentPrice: 70,
+    buyPrice: 1690,
+    safetyInstruction: "Utáhnout zadní regulační kolečko a zapnout podbradní pásek tak, aby přilba pevně seděla na hlavě."
+  }
+];
+
+let inventoryItems = [
+  { serial: "UVZ-101", productId: "P-01", status: "volný" },
+  { serial: "UVZ-102", productId: "P-01", status: "volný" },
+  { serial: "LEZ-42A", productId: "P-02", status: "volný" },
+  { serial: "JST-007", productId: "P-03", status: "volný" },
+  { serial: "LAN-040", productId: "P-04", status: "volný" }
+  // P-05 má 0 volných kusů pro demonstraci DMN pravidla R2 (objednávka s termínem dodání)
+];
+
+let transactions = [];
+let reservations = [];
+let feedbacks = [];
+
+const BPMN_STEPS = [
+  { id: "START", label: "1. Požadavek lezce" },
+  { id: "SELECT_PRODUCT", label: "2. Výběr vybavení" },
+  { id: "DMN_STOCK", label: "3. DMN: Skladem?" },
+  { id: "TRY_OUT", label: "4. Zkouška na recepci" },
+  { id: "DMN_FIT", label: "5. DMN: Sedí / vyhovuje?" },
+  { id: "PAYMENT_ISSUE", label: "6. Bezp. instrukce, platba & výdej" },
+  { id: "END", label: "7. Vydáno / Objednáno" }
+];
+
+let state = {
+  role: "recepce",
+  step: "START",
+  customerName: "",
+  requestType: "Vypůjčení",
+  selectedProductId: null,
+  activeReservationId: null,
+  activeSerial: null,
+  currentTxId: null,
+  endReason: ""
+};
+
+function logEvent(msg, type = "sys") {
+  const logEl = document.getElementById("sysLog");
+  const time = new Date().toLocaleTimeString("cs-CZ");
+  const cls = type === "dmn" ? "log-dmn" : "log-sys";
+  logEl.innerHTML = `<div class="log-item"><span class="log-time">[${time}]</span> <span class="${cls}">${msg}</span></div>` + logEl.innerHTML;
+}
+
+function getFreeCount(productId) {
+  return inventoryItems.filter(i => i.productId === productId && i.status === "volný").length;
+}
+
+function getPrice(prod, reqType) {
+  return reqType === "Vypůjčení" ? prod.rentPrice : prod.buyPrice;
+}
+
+function highlightDmnRule(ruleId) {
+  document.querySelectorAll("#dmnTable1 tr, #dmnTable2 tr").forEach(tr => tr.classList.remove("highlight-rule"));
+  if (ruleId) {
+    const el = document.getElementById(ruleId);
+    if (el) el.classList.add("highlight-rule");
+  }
+}
+
+function changeRole() {
+  state.role = document.getElementById("roleSelect").value;
+  logEvent(`Přepnuta role na: ${state.role === "recepce" ? "Zaměstnanec recepce stěny" : "Vedoucí centra / správce vybavení"}`);
+  renderAll();
+}
+
+function switchTab(tabId, btn) {
+  ["tabStock", "tabTx", "tabFeedback", "tabAdmin"].forEach(id => {
+    document.getElementById(id).style.display = id === tabId ? "block" : "none";
+  });
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+// --- KROKY BPMN PROCESU ---
+function startProcess() {
+  const name = document.getElementById("custNameInput").value.trim() || "Jakub Horák";
+  const reqType = document.getElementById("reqTypeInput").value;
+  state.customerName = name;
+  state.requestType = reqType;
+  state.currentTxId = "HC-" + Math.floor(1000 + Math.random() * 9000);
+  state.step = "SELECT_PRODUCT";
+
+  logEvent(`Start Event: Lezec "${name}" žádá o ${reqType.toLowerCase()} lezeckého vybavení (${state.currentTxId}).`);
+  logEvent(`Service Task [Zobrazit dostupné produkty] (FP-01): Načteny volné kusy PPE ze skladové evidence.`);
+  renderAll();
+}
+
+function selectProductAndEvaluateDmn() {
+  const prodId = document.getElementById("productSelect").value;
+  state.selectedProductId = prodId;
+  const prod = products.find(p => p.id === prodId);
+  const freeCount = getFreeCount(prodId);
+
+  logEvent(`User Task [Vybrat produkt] (FP-02): Zvoleno "${prod.name} (${prod.variant})".`);
+  logEvent(`DMN [Dostupnost vybrané varianty]: Vstupy { pocetVolnychKusu: ${freeCount}, typPozadavku: "${state.requestType}" }`, "dmn");
+
+  if (freeCount > 0) {
+    highlightDmnRule("dmn1-r1");
+    const freeItem = inventoryItems.find(i => i.productId === prodId && i.status === "volný");
+    freeItem.status = "rezervovaný";
+    const resId = "REZ-" + Math.floor(100 + Math.random() * 900);
+    reservations.push({ id: resId, serial: freeItem.serial, customer: state.customerName, status: "Aktivní" });
+    state.activeReservationId = resId;
+    state.activeSerial = freeItem.serial;
+
+    transactions.push({
+      id: state.currentTxId,
+      customer: state.customerName,
+      type: state.requestType,
+      item: `${prod.name} (${freeItem.serial})`,
+      status: "Rezervováno ke zkoušce"
+    });
+
+    logEvent(`DMN Výstup (R1): Rezervovat konkrétní kus -> Ev. č. ${freeItem.serial} zablokováno (${resId}).`, "dmn");
+    state.step = "TRY_OUT";
+  } else {
+    highlightDmnRule("dmn1-r2");
+    state.step = "CREATE_ORDER";
+    logEvent(`DMN Výstup (R2): Skladem 0 ks -> Přechod na [Vytvořit objednávku s termínem dodání] (FP-04).`, "dmn");
+  }
+  renderAll();
+}
+
+function createOrderWithDelivery() {
+  const deliveryDate = document.getElementById("deliveryDateInput").value || "2026-12-15";
+  const prod = products.find(p => p.id === state.selectedProductId);
+
+  transactions.push({
+    id: state.currentTxId,
+    customer: state.customerName,
+    type: state.requestType + " (Objednávka)",
+    item: `${prod.name} (${prod.variant})`,
+    status: `Objednáno (termín: ${deliveryDate})`
+  });
+
+  logEvent(`User Task [Vytvořit objednávku s termínem dodání] (FP-04): Garantovaný termín ${deliveryDate}.`);
+  logEvent(`End Event [Objednávka vytvořena]: Doklad ${state.currentTxId} uzavřen.`);
+  state.endReason = `Objednávka ${state.currentTxId} na "${prod.name}" pro lezce ${state.customerName} byla vytvořena s garantovaným termínem ${deliveryDate}.`;
+  state.step = "END";
+  renderAll();
+}
+
+function evaluateTryOut(fits) {
+  const reasonText = document.getElementById("dislikeReasonInput") ? document.getElementById("dislikeReasonInput").value.trim() : "";
+  const reasonKnown = reasonText.length > 0;
+
+  logEvent(`User Task [Vydat vybavení ke zkoušce] (FP-06): Lezec vyzkoušel kus ${state.activeSerial}.`);
+  logEvent(`DMN [Vyhodnocení zkoušky vybavení]: Vstupy { vyhovujeVybaveni: ${fits}, duvodNespokojenostiZjisten: ${reasonKnown} }`, "dmn");
+
+  if (fits) {
+    highlightDmnRule("dmn2-r1");
+    logEvent(`DMN Výstup (R1): Vybavení sedí -> Pokračuje se bezpečnostní instruktáží, platbou a výdejem.`, "dmn");
+    state.step = "PAYMENT_ISSUE";
+  } else {
+    const item = inventoryItems.find(i => i.serial === state.activeSerial);
+    if (item) item.status = "volný";
+    const res = reservations.find(r => r.id === state.activeReservationId);
+    if (res) res.status = "Zrušena";
+
+    const tx = transactions.find(t => t.id === state.currentTxId);
+    if (tx) tx.status = "Nevyhovovalo při zkoušce (storno rez.)";
+
+    logEvent(`Service Task [Zrušit rezervaci] (FP-12): Rezervace ${state.activeReservationId} zrušena, kus ${state.activeSerial} vrácen mezi volné.`);
+
+    if (reasonKnown) {
+      highlightDmnRule("dmn2-r2");
+      feedbacks.push({
+        id: "FB-" + (feedbacks.length + 1),
+        item: `${state.activeSerial}`,
+        reason: reasonText,
+        time: new Date().toLocaleTimeString("cs-CZ")
+      });
+      logEvent(`DMN Výstup (R2): Důvod zaznamenán ("${reasonText}") -> Doporučení jiné velikosti/varianty.`, "dmn");
+      state.activeReservationId = null;
+      state.activeSerial = null;
+      state.step = "SELECT_PRODUCT";
+    } else {
+      highlightDmnRule("dmn2-r3");
+      logEvent(`DMN Výstup (R3): Důvod nezadán -> Nutné zjistit důvod nevyhovění (FP-13).`, "dmn");
+      state.step = "ASK_REASON";
+    }
+  }
+  renderAll();
+}
+
+function submitMissingReason() {
+  const reasonText = document.getElementById("missingReasonInput").value.trim() || "Tlačí lezečka v patě / malá velikost";
+  feedbacks.push({
+    id: "FB-" + (feedbacks.length + 1),
+    item: `${state.activeSerial}`,
+    reason: reasonText,
+    time: new Date().toLocaleTimeString("cs-CZ")
+  });
+  logEvent(`User Task [Zjistit důvod] (FP-13) & [Doporučit jiné varianty] (FP-14): Zaznamenáno "${reasonText}".`);
+  state.activeReservationId = null;
+  state.activeSerial = null;
+  state.step = "SELECT_PRODUCT";
+  renderAll();
+}
+
+function completePaymentAndIssue() {
+  const prod = products.find(p => p.id === state.selectedProductId);
+  const price = getPrice(prod, state.requestType);
+  const item = inventoryItems.find(i => i.serial === state.activeSerial);
+  if (item) {
+    item.status = state.requestType === "Koupě" ? "prodáno" : "vypůjčeno";
+  }
+
+  const tx = transactions.find(t => t.id === state.currentTxId);
+  if (tx) {
+    tx.status = `Zaplaceno & Vydáno (${price} Kč)`;
+  }
+
+  logEvent(`User Task [Podat instrukce o vybavení] (FP-08): Předány bezpečnostní pokyny pro ${prod.name}.`);
+  logEvent(`User Task [Přijmout platbu] (FP-09): Uhrazeno ${price} Kč (${state.requestType}).`);
+  logEvent(`Service Task [Zaevidovat do systému] (FP-10): Sklad aktualizován (${state.activeSerial} -> ${item.status}).`);
+  logEvent(`User Task [Vydat vybavení] (FP-11) & End Event [Vybavení vydáno]: Lezec může na stěnu.`);
+
+  state.endReason = `Vybavení "${prod.name}" (ev. č. ${state.activeSerial}) bylo uhrazeno (${price} Kč), zaevidováno a vydáno lezci ${state.customerName}.`;
+  state.step = "END";
+  renderAll();
+}
+
+function addNewStockItem() {
+  if (state.role !== "spravce") return;
+  const prodId = document.getElementById("adminProdSelect").value;
+  const serial = document.getElementById("adminSerialInput").value.trim();
+  if (!serial) return alert("Zadejte evidenční číslo PPE kusu.");
+  inventoryItems.push({ serial, productId: prodId, status: "volný" });
+  logEvent(`Správce vybavení zaevidoval nový kus do skladu: ${serial} (${prodId}).`);
+  renderAll();
+}
+
+function resetProcess() {
+  state.step = "START";
+  state.selectedProductId = null;
+  state.activeReservationId = null;
+  state.activeSerial = null;
+  state.currentTxId = null;
+  state.endReason = "";
+  highlightDmnRule(null);
+  logEvent("Proces resetován – recepce připravena pro dalšího lezce.");
+  renderAll();
+}
+
+// --- VYKRESLENÍ UI ---
+function renderAll() {
+  const stepperEl = document.getElementById("bpmnStepper");
+  const currentIdx = BPMN_STEPS.findIndex(s => s.id === state.step);
+  stepperEl.innerHTML = BPMN_STEPS.map((s, idx) => {
+    let cls = "step-pill";
+    if (s.id === state.step || (state.step === "CREATE_ORDER" && s.id === "DMN_STOCK") || (state.step === "ASK_REASON" && s.id === "DMN_FIT")) cls += " active";
+    else if (idx < currentIdx) cls += " done";
+    return `<div class="${cls}">${s.label}</div>`;
+  }).join("");
+
+  document.getElementById("txBadge").textContent = state.currentTxId ? `Doklad: ${state.currentTxId}` : "Čeká na lezce";
+
+  const box = document.getElementById("activeStepContainer");
+  if (state.step === "START") {
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">Start Event (Message)</span> Příchod lezce na recepci horolezeckého centra</div>
+      <div class="form-row">
+        <label>Jméno lezce (zákazníka)</label>
+        <input type="text" id="custNameInput" value="Jakub Horák" />
+      </div>
+      <div class="form-row">
+        <label>Typ požadavku (vstup do DMN)</label>
+        <select id="reqTypeInput">
+          <option value="Vypůjčení">Vypůjčení vybavení na lezení</option>
+          <option value="Koupě">Koupě nového vybavení</option>
+        </select>
+      </div>
+      <button onclick="startProcess()">Zahájit odbavení &amp; Zobrazit volné vybavení</button>
+    `;
+  } else if (state.step === "SELECT_PRODUCT") {
+    const optionsHtml = products.map(p => {
+      const cnt = getFreeCount(p.id);
+      const price = getPrice(p, state.requestType);
+      return `<option value="${p.id}">${p.name} – ${p.variant} (${price} Kč) | Skladem volných: ${cnt} ks</option>`;
+    }).join("");
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">User Task: Vybrat produkt (FP-02)</span> + <span class="badge badge-dmn">DMN: Dostupnost</span></div>
+      <p style="font-size:0.86rem;">Lezec <strong>${state.customerName}</strong> žádá o: <strong>${state.requestType}</strong>. Vyberte vybavení (pro test nedostupné varianty zvolte <em>Horolezeckou přilbu</em> s 0 ks skladem):</p>
+      <div class="form-row">
+        <label>Lezecké vybavení ze skladové evidence</label>
+        <select id="productSelect">${optionsHtml}</select>
+      </div>
+      <button onclick="selectProductAndEvaluateDmn()">Potvrdit výběr a vyhodnotit DMN</button>
+    `;
+  } else if (state.step === "CREATE_ORDER") {
+    const prod = products.find(p => p.id === state.selectedProductId);
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">User Task: Vytvořit objednávku s termínem dodání (FP-04)</span></div>
+      <p style="font-size:0.88rem; color:var(--warning);"><strong>DMN Pravidlo R2:</strong> Vybavení <strong>${prod.name}</strong> má aktuálně skladem 0 volných kusů. Vytvořte objednávku s garantovaným termínem naskladnění/dodání.</p>
+      <div class="form-row">
+        <label>Garantovaný termín dodání / rezervace na termín</label>
+        <input type="date" id="deliveryDateInput" value="2026-12-15" />
+      </div>
+      <button onclick="createOrderWithDelivery()">Vytvořit objednávku a ukončit proces</button>
+    `;
+  } else if (state.step === "TRY_OUT") {
+    const prod = products.find(p => p.id === state.selectedProductId);
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">User Task: Vydat vybavení ke zkoušce (FP-06)</span> + <span class="badge badge-dmn">DMN: Vyhovuje vybavení?</span></div>
+      <p style="font-size:0.88rem;">Konkrétní evidenční kus <strong>${state.activeSerial}</strong> (${prod.name}) byl zarezervován (<strong>${state.activeReservationId}</strong>) a předán lezci k vyzkoušení velikosti a funkčnosti.</p>
+      <div class="form-row">
+        <label>Důvod nevyhovění (vyplňte pouze pokud vybavení nesedí – vstup pro DMN R2 vs. R3)</label>
+        <input type="text" id="dislikeReasonInput" placeholder="Např. malé lezečky / úzký pas úvazku (nechte prázdné pro test R3)" />
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="success" onclick="evaluateTryOut(true)">Vyhovuje vybavení? = ANO</button>
+        <button class="danger" onclick="evaluateTryOut(false)">Vyhovuje vybavení? = NE</button>
+      </div>
+    `;
+  } else if (state.step === "ASK_REASON") {
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">User Task: Zjistit důvod (FP-13) &amp; Doporučit jiné varianty (FP-14)</span></div>
+      <p style="font-size:0.88rem; color:var(--warning);"><strong>DMN Pravidlo R3:</strong> Rezervace kusu byla stornována, ale nebyl zadán důvod. Zjistěte od lezce důvod nevyhovění (velikost, typ), abyste mohli doporučit vhodnější kus.</p>
+      <div class="form-row">
+        <label>Zjištěný důvod nevyhovění</label>
+        <input type="text" id="missingReasonInput" placeholder="Např. potřebuje o číslo větší lezečky..." />
+      </div>
+      <button onclick="submitMissingReason()">Zaznamenat důvod a doporučit jinou variantu</button>
+    `;
+  } else if (state.step === "PAYMENT_ISSUE") {
+    const prod = products.find(p => p.id === state.selectedProductId);
+    const price = getPrice(prod, state.requestType);
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-user">User Tasky: Instrukce (FP-08) &rarr; Platba (FP-09) &rarr; Výdej (FP-11)</span></div>
+      <div class="safety-box">
+        <strong>Bezpečnostní instrukce k zacházení (FP-08):</strong><br/>
+        ${prod.safetyInstruction}
+      </div>
+      <ul style="font-size:0.88rem; padding-left:18px;">
+        <li>Lezec potvrdil seznámení s pravidly používání <strong>${prod.name}</strong>.</li>
+        <li>Přijmout platbu na recepci: <strong>${price} Kč</strong> (${state.requestType}).</li>
+        <li>Zaevidovat pohyb kusu <strong>${state.activeSerial}</strong> do systému a vydat vybavení.</li>
+      </ul>
+      <button class="success" onclick="completePaymentAndIssue()">Potvrdit instruktáž, platbu (${price} Kč) a vydat vybavení</button>
+    `;
+  } else if (state.step === "END") {
+    box.innerHTML = `
+      <div class="task-meta"><span class="badge badge-end">End Event</span> Proces dokončen</div>
+      <p style="font-size:0.92rem; font-weight:500;">${state.endReason}</p>
+      <button onclick="resetProcess()">Odbavit dalšího lezce</button>
+    `;
+  }
+
+  // Skladová tabulka
+  document.getElementById("stockTableBody").innerHTML = inventoryItems.map(item => {
+    const prod = products.find(p => p.id === item.productId);
+    let badgeCls = "status-volny";
+    if (item.status === "rezervovaný") badgeCls = "status-rez";
+    else if (item.status !== "volný") badgeCls = "status-vydano";
+    return `<tr>
+      <td><strong>${item.serial}</strong></td>
+      <td>${prod.name} (${prod.variant})</td>
+      <td>${prod.rentPrice} Kč / ${prod.buyPrice} Kč</td>
+      <td><span class="${badgeCls}">${item.status}</span></td>
+    </tr>`;
+  }).join("");
+
+  // Transakce
+  document.getElementById("txTableBody").innerHTML = transactions.length
+    ? transactions.map(t => `<tr><td>${t.id}</td><td>${t.customer}</td><td>${t.type}</td><td>${t.item}</td><td>${t.status}</td></tr>`).join("")
+    : `<tr><td colspan="5" style="color:var(--muted);">Zatím žádné výpůjčky ani objednávky</td></tr>`;
+
+  // Zpětná vazba
+  document.getElementById("feedbackTableBody").innerHTML = feedbacks.length
+    ? feedbacks.map(f => `<tr><td>${f.id}</td><td>${f.item}</td><td>${f.reason}</td><td>${f.time}</td></tr>`).join("")
+    : `<tr><td colspan="4" style="color:var(--muted);">Žádné záznamy o nevyhovujícím vybavení</td></tr>`;
+
+  // Správce (NFP-04)
+  const adminEl = document.getElementById("adminContent");
+  if (state.role !== "spravce") {
+    adminEl.innerHTML = `<p style="color:var(--danger); font-size:0.88rem; font-weight:600;">Přístup odepřen (NFP-04): Evidenci a naskladňování nového horolezeckého vybavení (PPE) smí provádět pouze „Vedoucí centra / správce vybavení“.</p>`;
+  } else {
+    const prodOpts = products.map(p => `<option value="${p.id}">${p.name} (${p.variant})</option>`).join("");
+    adminEl.innerHTML = `
+      <p style="font-size:0.85rem; color:var(--accent); font-weight:600;">Přihlášen jako Vedoucí centra / správce vybavení (oprávnění NFP-04 ověřeno).</p>
+      <div class="form-row">
+        <label>Typ horolezeckého vybavení</label>
+        <select id="adminProdSelect">${prodOpts}</select>
+      </div>
+      <div class="form-row">
+        <label>Evidenční číslo PPE kusu (revizní štítek)</label>
+        <input type="text" id="adminSerialInput" placeholder="Např. PRIL-01 nebo UVZ-103" />
+      </div>
+      <button onclick="addNewStockItem()">Zaevidovat nový kus do půjčovny</button>
+    `;
+  }
+}
+
+logEvent("Informační systém horolezeckého centra spuštěn (BPMN Ú4 + Ú5 + DMN).");
+renderAll();
+</script>
+</body>
+</html>
